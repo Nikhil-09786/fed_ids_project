@@ -1,0 +1,21 @@
+# Python & Virtualenv
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+venv/
+.venv/
+env/
+.env
+
+# Model Checkpoints & Logs
+checkpoints/*.pt
+logs/*.csv
+logs/*.json
+data_files/*.csv
+
+# System & OS
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

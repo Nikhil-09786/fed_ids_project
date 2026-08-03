@@ -1,0 +1,16 @@
+numpy
+pandas
+scikit-learn
+torch
+shap
+lime
+matplotlib
+onnx
+onnxruntime
+pytest
+streamlit
+tabulate
+
+# Optional (only needed for deployment/export_tflite.py):
+# tensorflow
+# onnx-tf
