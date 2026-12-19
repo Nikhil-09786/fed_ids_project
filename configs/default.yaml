@@ -1,0 +1,16 @@
+# Full experiment suite (paper-quality). ~2-3 h on a Colab T4.
+data_path: data/train_test_network.csv
+task: binary
+protocol: clean
+seeds: [42, 43, 44, 45, 46]
+epochs: 30
+batch_size: 256
+patience: 5
+num_clients: 10
+rounds: 20
+local_epochs: 2
+proximal_mu: 0.01
+top_k: 20
+shap_background: 200
+shap_explain: 500
+results_dir: results

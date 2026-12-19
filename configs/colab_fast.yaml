@@ -1,0 +1,8 @@
+# Faster suite (~1 h on a Colab T4): 3 seeds, 15 rounds.
+data_path: data/train_test_network.csv
+seeds: [42, 43, 44]
+epochs: 30
+num_clients: 10
+rounds: 15
+local_epochs: 2
+results_dir: results

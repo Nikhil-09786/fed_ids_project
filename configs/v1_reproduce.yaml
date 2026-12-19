@@ -1,0 +1,10 @@
+# Reproduce the original internship setup (leaky protocol, 4 IID clients, 8 rounds).
+data_path: data/train_test_network.csv
+protocol: v1
+seeds: [42]
+num_clients: 4
+rounds: 8
+local_epochs: 2
+partition: iid
+strategy: fedavg
+results_dir: results_v1
