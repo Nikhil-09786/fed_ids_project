@@ -1,0 +1,10 @@
+# The run executed for the published v2 results (2-core CPU, no GPU): 3 seeds, 20 rounds.
+data_path: data/train_test_network.csv
+seeds: [42, 43, 44]
+epochs: 30
+patience: 5
+num_clients: 10
+rounds: 20
+local_epochs: 2
+fl_grid: [iid_fedavg, iid_fedprox, dirichlet_a0.1_fedavg, dirichlet_a0.1_fedprox, ip_fedavg, ip_fedprox]
+results_dir: results

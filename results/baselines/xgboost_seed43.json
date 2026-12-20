@@ -1,0 +1,26 @@
+{
+  "model": "xgboost",
+  "train_time_s": 0.9654970169067383,
+  "test": {
+    "accuracy": 0.9964700219286516,
+    "precision": 0.9971381555412463,
+    "recall": 0.9981379359736446,
+    "f1": 0.9976377952755906,
+    "macro_f1": 0.9953283116424494,
+    "roc_auc": 0.9999182990740119,
+    "false_alarm_rate": 0.008449514152936205,
+    "miss_rate": 0.0018620640263553678,
+    "confusion_matrix": [
+      [
+        4694,
+        40
+      ],
+      [
+        26,
+        13937
+      ]
+    ],
+    "report": "              precision    recall  f1-score   support\n\n      normal       0.99      0.99      0.99      4734\n      attack       1.00      1.00      1.00     13963\n\n    accuracy                           1.00     18697\n   macro avg       1.00      0.99      1.00     18697\nweighted avg       1.00      1.00      1.00     18697\n"
+  },
+  "seed": 43
+}

@@ -61,9 +61,10 @@ def build(results_dir: str = "results") -> str:
         md += ["## 1. Leakage audit: v1 protocol vs clean protocol (cnn_attention, centralized)", "",
                _table(leak, lambda r: r["protocol"]), ""]
         d = {r["protocol"]: r["data_stats"] for r in leak}
-        for p, s in d.items():
+        for p, s in sorted(d.items()):
             md.append(f"- **{p}**: {s.get('n_features')} features, duplicates removed: {s.get('duplicates_removed')}, "
-                      f"rows used: {s.get('rows_after_cleaning')}, dropped: {', '.join(s.get('dropped_columns', []))}")
+                      f"rows used: {s.get('rows_after_cleaning')} (train {s.get('train')}, test {s.get('test')}), "
+                      f"log transform: {s.get('log_transform', False)}")
         md.append("")
 
     cen = _load(str(R / "centralized/*.json"))
@@ -85,9 +86,10 @@ def build(results_dir: str = "results") -> str:
 
     flw = _load(str(R / "flower/*.json"))
     if flw:
-        md += ["## 4. Flower framework run (cross-check of the native FedAvg engine)", "",
+        md += ["## 4. Flower vs native engine (same IID FedAvg run, same seed)", "",
                _table(flw, lambda r: f"{r['tag']} ({r['engine']})",
-                      extra={"time (s)": lambda rs: f"{rs[0]['train_time_s']:.0f}"}), ""]
+                      extra={"best round": lambda rs: str(rs[0]["best_round"]),
+                             "time (s)": lambda rs: f"{rs[0]['train_time_s']:.0f}"}), ""]
 
     cons = R / "explain/consensus.json"
     if cons.exists():
@@ -103,11 +105,13 @@ def build(results_dir: str = "results") -> str:
     if lw:
         main = [r for r in lw if r.get("mode") in ("centralized", "federated")]
         md += ["## 6. Lightweight models on the SHAP feature subset", "",
-               _table(main, lambda r: f"{r['mode']} {r['model']} {r['feature_set']}",
-                      extra={"params": lambda rs: f"{rs[0]['params']:,}"}), ""]
+               _table(main, lambda r: f"{r['mode']} {r['model']} {r['feature_set']}" + (
+                          f" {r['partition']}" if r['mode'] == "federated" and r.get("partition") and r["partition"] not in r["feature_set"] else ""),
+                      extra={"params": lambda rs: f"{rs[0]['params']:,}",
+                             "comm MB": lambda rs: f"{rs[0]['comm_mb_total']:.1f}" if rs[0].get("comm_mb_total") else "–"}), ""]
         ks = [r for r in lw if r.get("mode") == "k_sweep"]
         if ks:
-            md += ["k-sweep (ft_attention, centralized):", "",
+            md += ["k-sweep (mlp, centralized, features ranked by SHAP):", "",
                    _table(ks, lambda r: f"k={r['k']:02d}", metrics=["accuracy", "macro_f1", "roc_auc"]), ""]
             _ksweep(ks, fig / "k_sweep.png")
             md += ["![k sweep](figures/k_sweep.png)", ""]
@@ -116,14 +120,14 @@ def build(results_dir: str = "results") -> str:
     if dep.exists():
         rows = json.loads(dep.read_text())
         md += ["## 7. Edge deployment (single-sample CPU latency, 1 thread)", "",
-               "| variant | params | size (MB) | latency (ms) | accuracy | macro-F1 |", "|---|---|---|---|---|---|"]
+               "| variant | params | size (KB) | latency (µs) | accuracy | macro-F1 |", "|---|---|---|---|---|---|"]
         for r in rows:
             if "error" in r:
                 md.append(f"| {r['variant']} | – | – | – | export failed | – |")
                 continue
             acc = r.get("test_accuracy", r.get("test_accuracy_keras"))
             mf1 = r.get("test_macro_f1", r.get("test_macro_f1_keras"))
-            md.append(f"| {r['variant']} | {r['params']:,} | {r['size_mb']:.3f} | {r['latency_ms_per_sample']:.3f} | "
+            md.append(f"| {r['variant']} | {r['params']:,} | {1000 * r['size_mb']:.1f} | {1000 * r['latency_ms_per_sample']:.1f} | "
                       f"{100 * acc:.2f} | {100 * mf1:.2f} |")
         md.append("")
 

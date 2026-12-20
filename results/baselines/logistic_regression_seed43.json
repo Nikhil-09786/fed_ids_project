@@ -1,0 +1,26 @@
+{
+  "model": "logistic_regression",
+  "train_time_s": 0.2430098056793213,
+  "test": {
+    "accuracy": 0.9727763812376317,
+    "precision": 0.9822222222222222,
+    "recall": 0.9813077418892788,
+    "f1": 0.9817647691040017,
+    "macro_f1": 0.9640392245477818,
+    "roc_auc": 0.9823174264557781,
+    "false_alarm_rate": 0.05238698774820448,
+    "miss_rate": 0.018692258110721192,
+    "confusion_matrix": [
+      [
+        4486,
+        248
+      ],
+      [
+        261,
+        13702
+      ]
+    ],
+    "report": "              precision    recall  f1-score   support\n\n      normal       0.95      0.95      0.95      4734\n      attack       0.98      0.98      0.98     13963\n\n    accuracy                           0.97     18697\n   macro avg       0.96      0.96      0.96     18697\nweighted avg       0.97      0.97      0.97     18697\n"
+  },
+  "seed": 43
+}

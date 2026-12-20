@@ -1,0 +1,42 @@
+{
+  "top_k": 20,
+  "features": [
+    "src_pkts",
+    "duration",
+    "proto",
+    "dst_ip_bytes",
+    "src_ip_bytes",
+    "dst_pkts",
+    "src_bytes",
+    "dst_bytes",
+    "dns_rejected",
+    "service",
+    "conn_state",
+    "dns_rcode",
+    "dns_qtype",
+    "dns_AA",
+    "dns_RA",
+    "dns_RD",
+    "dns_qclass",
+    "ssl_version",
+    "ssl_cipher",
+    "ssl_established"
+  ],
+  "stability": {
+    "5": {
+      "top_k": 5,
+      "mean_jaccard": 0.6666666666666666,
+      "min_jaccard": 0.6666666666666666
+    },
+    "10": {
+      "top_k": 10,
+      "mean_jaccard": 0.8181818181818182,
+      "min_jaccard": 0.8181818181818182
+    },
+    "20": {
+      "top_k": 20,
+      "mean_jaccard": 0.8787878787878789,
+      "min_jaccard": 0.8181818181818182
+    }
+  }
+}

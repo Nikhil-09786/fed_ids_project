@@ -14,6 +14,7 @@ touched once, after training, with the best-validation-round weights.
 from __future__ import annotations
 
 import logging
+import os
 import time
 
 import keras
@@ -79,35 +80,65 @@ def describe_partition(shards, y, class_names) -> list[dict]:
 
 
 # ----------------------------------------------------------------------------- local training
+class _LocalTrainer:
+    """One compiled train step per model, reused every round (no graph rebuilds -> no memory growth).
+
+    FedProx adds (mu/2)*||w - w_global||^2; mu=0 gives plain FedAvg local training. The anchor
+    weights and mu live in tf.Variables, and the Adam state is zeroed at the start of every round
+    so no optimizer state leaks between rounds or clients.
+    """
+
+    def __init__(self, model: keras.Model, lr: float):
+        self.model = model
+        binary = model.output_shape[-1] == 1
+        self.binary = binary
+        self.loss_fn = keras.losses.BinaryCrossentropy() if binary else keras.losses.SparseCategoricalCrossentropy()
+        self.opt = keras.optimizers.Adam(lr)
+        self.opt.build(model.trainable_variables)
+        self.anchor = [tf.Variable(v.numpy(), trainable=False) for v in model.trainable_variables]
+        self.mu = tf.Variable(0.0, trainable=False)
+
+        @tf.function(reduce_retracing=True)
+        def step(xb, yb):
+            with tf.GradientTape() as tape:
+                loss = self.loss_fn(yb, self.model(xb, training=True))
+                prox = tf.add_n([tf.reduce_sum(tf.square(v - a))
+                                 for v, a in zip(self.model.trainable_variables, self.anchor)])
+                loss = loss + 0.5 * self.mu * prox
+            grads = tape.gradient(loss, self.model.trainable_variables)
+            self.opt.apply_gradients(zip(grads, self.model.trainable_variables))
+
+        self.step = step
+
+    def __call__(self, weights, X, y, epochs: int, batch_size: int, mu: float, seed: int):
+        self.model.set_weights(weights)
+        for a, v in zip(self.anchor, self.model.trainable_variables):
+            a.assign(v)
+        for v in self.opt.variables:  # reset Adam moments + step counter, keep the learning rate
+            if "learning_rate" not in v.name:
+                v.assign(tf.zeros_like(v))
+        self.mu.assign(float(mu))
+        yy = y.reshape(-1, 1).astype("float32") if self.binary else y.astype("int32")
+        rng = np.random.default_rng(seed)
+        n = len(X)
+        for _ in range(epochs):
+            order = rng.permutation(n)
+            for i in range(0, n, batch_size):
+                b = order[i:i + batch_size]
+                self.step(tf.constant(X[b]), tf.constant(yy[b]))
+        return self.model.get_weights()
+
+
+_TRAINERS: dict = {}
+_PROCESS_MODELS: dict = {}
+
+
 def local_train(model: keras.Model, weights, X, y, cfg: Config, mu: float, seed: int):
-    """Train `model` from `weights` on one client's data; FedProx adds (mu/2)*||w - w_global||^2."""
-    model.set_weights(weights)
-    if mu <= 0:
-        # fresh optimizer every round/client: no Adam state leaks between clients
-        model.compile(optimizer=keras.optimizers.Adam(cfg.learning_rate), loss=model.loss, metrics=["accuracy"])
-        model.fit(X, y, epochs=cfg.local_epochs, batch_size=cfg.batch_size, verbose=0, shuffle=True)
-        return model.get_weights()
-
-    binary = model.output_shape[-1] == 1
-    loss_fn = keras.losses.BinaryCrossentropy() if binary else keras.losses.SparseCategoricalCrossentropy()
-    opt = keras.optimizers.Adam(cfg.learning_rate)
-    anchor = [tf.constant(v.numpy()) for v in model.trainable_variables]
-    yy = y.reshape(-1, 1).astype("float32") if binary else y
-    ds = tf.data.Dataset.from_tensor_slices((X, yy)).shuffle(len(X), seed=seed).batch(cfg.batch_size)
-
-    @tf.function
-    def step(xb, yb):
-        with tf.GradientTape() as tape:
-            loss = loss_fn(yb, model(xb, training=True))
-            prox = tf.add_n([tf.reduce_sum(tf.square(v - a)) for v, a in zip(model.trainable_variables, anchor)])
-            loss = loss + 0.5 * mu * prox
-        grads = tape.gradient(loss, model.trainable_variables)
-        opt.apply_gradients(zip(grads, model.trainable_variables))
-
-    for _ in range(cfg.local_epochs):
-        for xb, yb in ds:
-            step(xb, yb)
-    return model.get_weights()
+    """Train `model` from `weights` on one client's data (FedProx if mu > 0)."""
+    key = id(model)
+    if key not in _TRAINERS:
+        _TRAINERS[key] = _LocalTrainer(model, cfg.learning_rate)
+    return _TRAINERS[key](weights, X, y, cfg.local_epochs, cfg.batch_size, mu, seed)
 
 
 def fedavg(results: list[tuple[list, int]]) -> list:
@@ -140,6 +171,7 @@ def _run_native(cfg, data, shards, model_name, mu, seed, tracker, init_weights):
     rng = np.random.default_rng(seed)
     client_model = models.build(model_name, data.X_train.shape[1], data.n_classes, cfg.learning_rate)
     w = init_weights
+    velocity = None
     tracker(0, w)
     for rnd in range(1, cfg.rounds + 1):
         m = max(1, int(round(cfg.fraction_fit * len(shards))))
@@ -148,7 +180,13 @@ def _run_native(cfg, data, shards, model_name, mu, seed, tracker, init_weights):
         for c in chosen:
             s = shards[c]
             results.append((local_train(client_model, w, data.X_train[s], data.y_train[s], cfg, mu, seed + rnd), len(s)))
-        w = fedavg(results)
+        avg = fedavg(results)
+        if cfg.strategy == "fedavgm":  # server momentum (Hsu et al., 2019): v = beta*v + (w - avg); w = w - v
+            delta = [wi - ai for wi, ai in zip(w, avg)]
+            velocity = delta if velocity is None else [cfg.server_momentum * v + d for v, d in zip(velocity, delta)]
+            w = [wi - v for wi, v in zip(w, velocity)]
+        else:
+            w = avg
         tracker(rnd, w)
     return w
 
@@ -165,7 +203,10 @@ def _run_flower(cfg, data, shards, model_name, mu, seed, tracker, init_weights):
     class Client(NumPyClient):
         def __init__(self, cid: int):
             self.cid = cid
-            self.model = models.build(model_name, n_feat, n_cls, cfg.learning_rate)
+            key = (model_name, n_feat, n_cls)
+            if key not in _PROCESS_MODELS:  # one model per worker process, reused across rounds
+                _PROCESS_MODELS[key] = models.build(model_name, n_feat, n_cls, cfg.learning_rate)
+            self.model = _PROCESS_MODELS[key]
 
         def fit(self, parameters, config):
             s = shards[self.cid]
@@ -187,6 +228,8 @@ def _run_flower(cfg, data, shards, model_name, mu, seed, tracker, init_weights):
     )
     if cfg.strategy == "fedprox":
         strategy = fl.server.strategy.FedProx(proximal_mu=mu, **common)
+    elif cfg.strategy == "fedavgm":
+        strategy = fl.server.strategy.FedAvgM(server_momentum=cfg.server_momentum, server_learning_rate=1.0, **common)
     else:
         strategy = fl.server.strategy.FedAvg(**common)
 
@@ -196,7 +239,9 @@ def _run_flower(cfg, data, shards, model_name, mu, seed, tracker, init_weights):
     run_simulation(
         server_app=ServerApp(server_fn=server_fn), client_app=ClientApp(client_fn=client_fn),
         num_supernodes=len(shards),
-        backend_config={"client_resources": {"num_cpus": 1, "num_gpus": 0.0}},
+        # one Ray worker at a time and no dashboard: fits in ~4 GB RAM (raise num_cpus split on bigger machines)
+        backend_config={"client_resources": {"num_cpus": max(1, os.cpu_count() or 1), "num_gpus": 0.0},
+                        "init_args": {"include_dashboard": False}},
     )
     return tracker.best[1]
 

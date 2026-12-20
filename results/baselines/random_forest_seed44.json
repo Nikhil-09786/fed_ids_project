@@ -1,0 +1,26 @@
+{
+  "model": "random_forest",
+  "train_time_s": 3.8121211528778076,
+  "test": {
+    "accuracy": 0.9970583516072097,
+    "precision": 0.9971404060623391,
+    "recall": 0.9989257322924873,
+    "f1": 0.9980322707595435,
+    "macro_f1": 0.9961039252770502,
+    "roc_auc": 0.9997099961298527,
+    "false_alarm_rate": 0.008449514152936205,
+    "miss_rate": 0.001074267707512712,
+    "confusion_matrix": [
+      [
+        4694,
+        40
+      ],
+      [
+        15,
+        13948
+      ]
+    ],
+    "report": "              precision    recall  f1-score   support\n\n      normal       1.00      0.99      0.99      4734\n      attack       1.00      1.00      1.00     13963\n\n    accuracy                           1.00     18697\n   macro avg       1.00      1.00      1.00     18697\nweighted avg       1.00      1.00      1.00     18697\n"
+  },
+  "seed": 44
+}

@@ -5,7 +5,7 @@
 A privacy-preserving, explainable and edge-deployable intrusion detection system for IoT network
 traffic (TON-IoT). Models are trained with **Federated Learning** (Flower, FedAvg / FedProx), so raw
 traffic never leaves a client. Predictions are explained with **SHAP**, and the explanations drive
-feature selection for a model of **~2.4K parameters** that is exported to **TFLite int8** for edge devices.
+feature selection for a **3.5K-parameter** model that matches the 100K-parameter CNN and exports to a **7 KB TFLite int8** file.
 
 v2 is a rework of our NIT Silchar summer research internship (May–July 2026). v1 reported 98–99%
 accuracy. v2 asks whether those numbers survive a leakage-free evaluation, realistic non-IID clients
@@ -18,10 +18,10 @@ and real latency measurements, and it reports what does. The v1 numbers and setu
 |---|---|---|
 | Features | 32, incl. `src_port`, `dst_port` (+ `ts`) | endpoint / time identifiers removed (`--protocol clean`) |
 | Duplicates | 20,569 found, kept | removed before splitting |
-| Preprocessing | fitted on all data | fitted on the training split only |
+| Preprocessing | fitted on all data | log1p + scaling, fitted on the training split only |
 | Evaluation | 1 run | 5 seeds, mean ± std; val split for early stopping and FL round selection |
 | FL clients | 4 IID shards | 10 clients: IID, Dirichlet label skew (α = 0.5, 0.1), **per-destination-IP** |
-| FL algorithms | FedAvg | FedAvg + FedProx; communication cost reported |
+| FL algorithms | FedAvg | FedAvg, FedProx, FedAvgM; communication cost reported |
 | SHAP | 300 samples, one run | training data only, top-k stability across seeds, consensus feature set |
 | Lightweight model | same 100,353-param model | `ft_attention`: ~2.4K params, order-invariant feature tokens |
 | Retraining on top-k | centralized only | centralized **and** federated, plus a k-sweep |
@@ -69,6 +69,7 @@ pip install -r requirements.txt
 # put the dataset at data/train_test_network.csv (see data/README.md)
 
 python run.py all --config configs/default.yaml   # every stage, then results/summary.md
+./run_cpu.sh                                      # the exact run behind the results below (CPU, ~8 h, resumable)
 python run.py leakage centralized                 # selected stages
 python run.py federated --partition ip --strategy fedprox --engine flower --seeds 42   # one custom FL run
 python run.py report                              # rebuild summary.md + figures from saved JSON
@@ -97,17 +98,78 @@ pytest -q
 | `lightweight` | Does a ~2.4K-param model on the SHAP top-k keep the accuracy, centralized and federated? How many features are needed (k-sweep)? |
 | `deploy` | Size and single-sample latency of Keras vs TFLite fp32 / int8 |
 | `multiclass` | Per-attack-type F1 (MITM, ransomware, XSS, ...) |
+| `extras` | Federated MLP on SHAP features (IID, per-IP, 100 rounds) |
 
 Every run writes a JSON file under `results/<stage>/`. `results/summary.md` holds all tables
 (mean ± std over seeds) and `results/figures/` the plots.
 
-## Results
+## Results (v2, real TON-IoT data)
 
-The v2 suite is designed to be run on Colab with the real dataset (`notebooks/colab_run_all.ipynb`).
-The generated `results/summary.md` is the source of truth. Copy its tables here after a run.
-Expect the clean protocol to score below v1's 98–99%: that gap is the finding, not a bug.
+Run on the 211,043-row TON-IoT network file (identical to the internship's), 2-core CPU, no GPU,
+with `configs/cpu_run.yaml`: 3 seeds, 10 clients, 20 rounds, 2 local epochs. All numbers are test-set
+percentages, mean ± std over seeds. Full tables: [`results/summary.md`](results/summary.md); every run's
+JSON is in `results/`.
 
-v1 reported results (leaky protocol, single run) are in [`docs/v1_results.md`](docs/v1_results.md).
+### 1. The v1 evaluation was inflated, mostly by duplicates
+Once `src_port`/`dst_port` are removed, **117,562 of 211,043 rows (56%) are exact duplicates**.
+Only 93,481 unique flows remain, and under v1 many test rows also appeared in training.
+
+| protocol (CNN + attention, centralized) | accuracy | macro-F1 | false-alarm rate |
+|---|---|---|---|
+| v1: ports kept, duplicates kept | 99.45 ± 0.05 | 99.24 ± 0.07 | 1.37 ± 0.22 |
+| clean: no ports, deduplicated | 98.49 ± 0.09 | 97.98 ± 0.13 | 4.68 ± 0.30 |
+| **clean + log1p transform (v2)** | **99.20 ± 0.06** | **98.94 ± 0.08** | **1.65 ± 0.18** |
+
+A sign-preserving `log1p` on the heavy-tailed byte/packet counts recovers most of the gap honestly,
+and cuts false alarms by 3x.
+
+### 2. Classical trees are the centralized ceiling
+XGBoost (99.70 ± 0.05) and Random Forest (99.69 ± 0.03) beat every neural model on centralized data.
+The case for the neural models is federated training, explainability-driven compression and edge
+deployment, not raw centralized accuracy.
+
+### 3. Federated learning: IID is easy, realistic splits are not
+
+| partition (10 clients, CNN + attention) | FedAvg | FedProx (μ = 0.01) |
+|---|---|---|
+| IID (v1 setting) | 99.12 ± 0.04 | 99.00 ± 0.10 |
+| Dirichlet α = 0.1 (label skew) | 97.31 ± 0.35 | 97.50 ± 0.14 |
+| **per destination IP (realistic)** | 88.61 ± 2.03 | **90.42 ± 0.06** |
+
+- IID federated training matches centralized (99.12 vs 99.20) without sharing raw traffic.
+- Clients split by destination IP lose about 9 points. FedProx makes training stable (std 0.06 vs
+  2.03) and cuts the false-alarm rate from 16.9% to 5.1%. Server momentum (FedAvgM) did not help:
+  β = 0.9 diverged and β = 0.5 gave 89.1% (one seed).
+
+### 4. SHAP: the model now relies on traffic behaviour
+Top features of the federated model: `src_pkts`, `duration`, `proto`, `dst_ip_bytes`, `src_ip_bytes`,
+`dst_pkts`, `src_bytes`, `dst_bytes`. No endpoint identifiers. Top-20 overlap across seeds: Jaccard 0.88.
+
+### 5. A 3.5K-parameter model matches the 100K-parameter CNN
+
+| model | params | features | setting | accuracy | comm. total |
+|---|---|---|---|---|---|
+| CNN + attention | 100,353 | 30 | federated IID, 20 rounds | 99.12 ± 0.04 | 160.6 MB |
+| **MLP** | **3,457** | **20 (SHAP)** | federated IID, 100 rounds | **99.06 ± 0.06** | **27.7 MB** |
+| MLP, TFLite int8 | 3,457 | 20 | edge export | 98.99 | **7 KB file, ~1 µs/sample** |
+
+- k-sweep: 5 SHAP features already give 98.41%, 10 give 98.91%, and 20 give 99.15%.
+- Full-integer int8 quantisation is safe for the MLP but costs the attention model 7 points
+  (98.83 → 91.78), so dynamic-range int8 is the safe default.
+- Caveat: under the per-IP split the small models drift (85.6 ± 0.7%), so the big model plus FedProx
+  is still needed there.
+
+### 6. Multiclass (10 attack types)
+CNN + attention 96.03 ± 0.25% accuracy (macro-F1 92.38). XGBoost 97.72% (94.64). MITM is the hard
+class (F1 67–77; only 1,043 raw samples). Ransomware is the second hardest (F1 about 89).
+
+### Limitations
+- One dataset, with random stratified splits. A temporal or cross-dataset test (e.g. CICIoT2023) is the next step.
+- The per-IP federated gap (90.4% vs 99.2%) is not closed. Pre-training or personalised FL are the obvious follow-ups.
+- Flower's Ray workers grow in memory on an 8 GB machine, so the grid uses the dependency-free native
+  engine. A like-for-like 10-round IID run gives 97.76% through Flower and 97.72% through the native
+  engine, so the two implementations agree.
+- v1 numbers came from a different random split and did not deduplicate, so they are not directly comparable.
 
 ## Repository layout
 

@@ -1,0 +1,251 @@
+{
+  "model": "mlp",
+  "engine": "native",
+  "partition": "ip",
+  "strategy": "fedavg",
+  "proximal_mu": 0.0,
+  "dirichlet_alpha": null,
+  "num_clients": 10,
+  "rounds": 20,
+  "local_epochs": 2,
+  "best_round": 1,
+  "train_time_s": 14.514605283737183,
+  "params": 3457,
+  "comm_mb_per_round": 0.27656,
+  "comm_mb_total": 5.531199999999999,
+  "clients": [
+    {
+      "client": 0,
+      "samples": 17572,
+      "normal": 5446,
+      "attack": 12126
+    },
+    {
+      "client": 1,
+      "samples": 9255,
+      "normal": 1363,
+      "attack": 7892
+    },
+    {
+      "client": 2,
+      "samples": 8969,
+      "normal": 1264,
+      "attack": 7705
+    },
+    {
+      "client": 3,
+      "samples": 5823,
+      "normal": 341,
+      "attack": 5482
+    },
+    {
+      "client": 4,
+      "samples": 5086,
+      "normal": 1136,
+      "attack": 3950
+    },
+    {
+      "client": 5,
+      "samples": 4120,
+      "normal": 990,
+      "attack": 3130
+    },
+    {
+      "client": 6,
+      "samples": 4120,
+      "normal": 1822,
+      "attack": 2298
+    },
+    {
+      "client": 7,
+      "samples": 4120,
+      "normal": 454,
+      "attack": 3666
+    },
+    {
+      "client": 8,
+      "samples": 4120,
+      "normal": 1949,
+      "attack": 2171
+    },
+    {
+      "client": 9,
+      "samples": 4120,
+      "normal": 2278,
+      "attack": 1842
+    }
+  ],
+  "history": [
+    {
+      "round": 0,
+      "val_loss": 0.8534736037254333,
+      "val_accuracy": 0.33467041048268487,
+      "val_macro_f1": 0.2951475596128714,
+      "val_roc_auc": 0.22695063050730813
+    },
+    {
+      "round": 1,
+      "val_loss": 0.3459429144859314,
+      "val_accuracy": 0.8467709586843161,
+      "val_macro_f1": 0.8042728540092152,
+      "val_roc_auc": 0.9032644670679402
+    },
+    {
+      "round": 2,
+      "val_loss": 0.40247809886932373,
+      "val_accuracy": 0.8551945447252306,
+      "val_macro_f1": 0.8170223974693213,
+      "val_roc_auc": 0.8837862391626387
+    },
+    {
+      "round": 3,
+      "val_loss": 0.530078113079071,
+      "val_accuracy": 0.861746222757053,
+      "val_macro_f1": 0.8267076852086395,
+      "val_roc_auc": 0.8827081515486402
+    },
+    {
+      "round": 4,
+      "val_loss": 0.6413495540618896,
+      "val_accuracy": 0.8967776440700629,
+      "val_macro_f1": 0.8753479547591887,
+      "val_roc_auc": 0.8851715685115981
+    },
+    {
+      "round": 5,
+      "val_loss": 0.7230049967765808,
+      "val_accuracy": 0.8967776440700629,
+      "val_macro_f1": 0.8753479547591887,
+      "val_roc_auc": 0.8876290769796531
+    },
+    {
+      "round": 6,
+      "val_loss": 0.785585880279541,
+      "val_accuracy": 0.8967776440700629,
+      "val_macro_f1": 0.8753479547591887,
+      "val_roc_auc": 0.8925428176808636
+    },
+    {
+      "round": 7,
+      "val_loss": 0.8532376289367676,
+      "val_accuracy": 0.8967776440700629,
+      "val_macro_f1": 0.8753479547591887,
+      "val_roc_auc": 0.8939797163733375
+    },
+    {
+      "round": 8,
+      "val_loss": 0.9168094992637634,
+      "val_accuracy": 0.8967776440700629,
+      "val_macro_f1": 0.8753479547591887,
+      "val_roc_auc": 0.8950684865461208
+    },
+    {
+      "round": 9,
+      "val_loss": 0.9880285859107971,
+      "val_accuracy": 0.8966439363551277,
+      "val_macro_f1": 0.8752031955831785,
+      "val_roc_auc": 0.8960274589028728
+    },
+    {
+      "round": 10,
+      "val_loss": 1.0411385297775269,
+      "val_accuracy": 0.8967776440700629,
+      "val_macro_f1": 0.8755143683340392,
+      "val_roc_auc": 0.8967058486536666
+    },
+    {
+      "round": 11,
+      "val_loss": 1.1031901836395264,
+      "val_accuracy": 0.896911351784998,
+      "val_macro_f1": 0.8756921850726473,
+      "val_roc_auc": 0.8979601984876144
+    },
+    {
+      "round": 12,
+      "val_loss": 1.1489402055740356,
+      "val_accuracy": 0.8971787672148683,
+      "val_macro_f1": 0.8759815880879036,
+      "val_roc_auc": 0.8996418979409132
+    },
+    {
+      "round": 13,
+      "val_loss": 1.1618212461471558,
+      "val_accuracy": 0.8973124749298035,
+      "val_macro_f1": 0.8762582344827728,
+      "val_roc_auc": 0.9006011539054206
+    },
+    {
+      "round": 14,
+      "val_loss": 1.1996033191680908,
+      "val_accuracy": 0.8977135980746089,
+      "val_macro_f1": 0.8767907085248943,
+      "val_roc_auc": 0.9004288621940464
+    },
+    {
+      "round": 15,
+      "val_loss": 1.2136746644973755,
+      "val_accuracy": 0.8978473057895441,
+      "val_macro_f1": 0.8769680950018603,
+      "val_roc_auc": 0.9017301491115042
+    },
+    {
+      "round": 16,
+      "val_loss": 1.258009910583496,
+      "val_accuracy": 0.8979810135044792,
+      "val_macro_f1": 0.8771454291166098,
+      "val_roc_auc": 0.9000172528051171
+    },
+    {
+      "round": 17,
+      "val_loss": 1.2986969947814941,
+      "val_accuracy": 0.8978473057895441,
+      "val_macro_f1": 0.8770007232774802,
+      "val_roc_auc": 0.8993543196769898
+    },
+    {
+      "round": 18,
+      "val_loss": 1.362329363822937,
+      "val_accuracy": 0.8982484289343495,
+      "val_macro_f1": 0.8774349401143064,
+      "val_roc_auc": 0.8988434003057291
+    },
+    {
+      "round": 19,
+      "val_loss": 1.397843837738037,
+      "val_accuracy": 0.8983821366492847,
+      "val_macro_f1": 0.8775797453366482,
+      "val_roc_auc": 0.89863055268534
+    },
+    {
+      "round": 20,
+      "val_loss": 1.4237381219863892,
+      "val_accuracy": 0.8997192137986362,
+      "val_macro_f1": 0.8790618863348825,
+      "val_roc_auc": 0.8987534966472837
+    }
+  ],
+  "test": {
+    "accuracy": 0.8462855003476494,
+    "precision": 0.9190537374348122,
+    "recall": 0.870873021556972,
+    "f1": 0.894314922409355,
+    "macro_f1": 0.806275108263501,
+    "roc_auc": 0.9082394593400188,
+    "false_alarm_rate": 0.2262357414448669,
+    "miss_rate": 0.129126978443028,
+    "confusion_matrix": [
+      [
+        3663,
+        1071
+      ],
+      [
+        1803,
+        12160
+      ]
+    ],
+    "report": "              precision    recall  f1-score   support\n\n      normal       0.67      0.77      0.72      4734\n      attack       0.92      0.87      0.89     13963\n\n    accuracy                           0.85     18697\n   macro avg       0.79      0.82      0.81     18697\nweighted avg       0.86      0.85      0.85     18697\n"
+  },
+  "seed": 44,
+  "feature_set": "top20 ip",
+  "mode": "federated"
+}

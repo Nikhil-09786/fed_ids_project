@@ -1,0 +1,177 @@
+{
+  "seed": 42,
+  "method": "shap_gradient",
+  "federated_test": {
+    "accuracy": 0.9908541477242339,
+    "precision": 0.9934172867773325,
+    "recall": 0.9943421900737663,
+    "f1": 0.993879523247074,
+    "macro_f1": 0.9878969271444253,
+    "roc_auc": 0.9983018975764334,
+    "false_alarm_rate": 0.019433882551753275,
+    "miss_rate": 0.005657809926233617,
+    "confusion_matrix": [
+      [
+        4642,
+        92
+      ],
+      [
+        79,
+        13884
+      ]
+    ],
+    "report": "              precision    recall  f1-score   support\n\n      normal       0.98      0.98      0.98      4734\n      attack       0.99      0.99      0.99     13963\n\n    accuracy                           0.99     18697\n   macro avg       0.99      0.99      0.99     18697\nweighted avg       0.99      0.99      0.99     18697\n"
+  },
+  "importance": [
+    {
+      "feature": "src_pkts",
+      "mean_abs_attr": 0.07000345410843146,
+      "rank": 1
+    },
+    {
+      "feature": "duration",
+      "mean_abs_attr": 0.06261004362635139,
+      "rank": 2
+    },
+    {
+      "feature": "proto",
+      "mean_abs_attr": 0.06087016966928786,
+      "rank": 3
+    },
+    {
+      "feature": "dst_ip_bytes",
+      "mean_abs_attr": 0.05820297512446996,
+      "rank": 4
+    },
+    {
+      "feature": "src_ip_bytes",
+      "mean_abs_attr": 0.056033255537040534,
+      "rank": 5
+    },
+    {
+      "feature": "dst_pkts",
+      "mean_abs_attr": 0.04702858884114539,
+      "rank": 6
+    },
+    {
+      "feature": "dst_bytes",
+      "mean_abs_attr": 0.03232880704935815,
+      "rank": 7
+    },
+    {
+      "feature": "src_bytes",
+      "mean_abs_attr": 0.025556549470551543,
+      "rank": 8
+    },
+    {
+      "feature": "dns_rejected",
+      "mean_abs_attr": 0.02279418929933763,
+      "rank": 9
+    },
+    {
+      "feature": "dns_qtype",
+      "mean_abs_attr": 0.02030777088445757,
+      "rank": 10
+    },
+    {
+      "feature": "conn_state",
+      "mean_abs_attr": 0.018147866417786644,
+      "rank": 11
+    },
+    {
+      "feature": "dns_rcode",
+      "mean_abs_attr": 0.015048569660957127,
+      "rank": 12
+    },
+    {
+      "feature": "service",
+      "mean_abs_attr": 0.014784209245484646,
+      "rank": 13
+    },
+    {
+      "feature": "dns_RA",
+      "mean_abs_attr": 0.013660796910377485,
+      "rank": 14
+    },
+    {
+      "feature": "dns_RD",
+      "mean_abs_attr": 0.013164380068272294,
+      "rank": 15
+    },
+    {
+      "feature": "dns_AA",
+      "mean_abs_attr": 0.01156401247919348,
+      "rank": 16
+    },
+    {
+      "feature": "dns_qclass",
+      "mean_abs_attr": 0.008637871215716587,
+      "rank": 17
+    },
+    {
+      "feature": "ssl_version",
+      "mean_abs_attr": 0.007060015917664259,
+      "rank": 18
+    },
+    {
+      "feature": "ssl_cipher",
+      "mean_abs_attr": 0.003766195086615423,
+      "rank": 19
+    },
+    {
+      "feature": "ssl_established",
+      "mean_abs_attr": 0.0035075652984780134,
+      "rank": 20
+    },
+    {
+      "feature": "missed_bytes",
+      "mean_abs_attr": 0.003396450062963524,
+      "rank": 21
+    },
+    {
+      "feature": "ssl_resumed",
+      "mean_abs_attr": 0.0024831910150752636,
+      "rank": 22
+    },
+    {
+      "feature": "http_version",
+      "mean_abs_attr": 0.0013831230401992799,
+      "rank": 23
+    },
+    {
+      "feature": "weird_name",
+      "mean_abs_attr": 0.0006208831071853638,
+      "rank": 24
+    },
+    {
+      "feature": "http_trans_depth",
+      "mean_abs_attr": 0.00040085706114768984,
+      "rank": 25
+    },
+    {
+      "feature": "weird_notice",
+      "mean_abs_attr": 0.00026979315280914305,
+      "rank": 26
+    },
+    {
+      "feature": "http_status_code",
+      "mean_abs_attr": 8.192683011293411e-05,
+      "rank": 27
+    },
+    {
+      "feature": "http_method",
+      "mean_abs_attr": 7.656679302453994e-05,
+      "rank": 28
+    },
+    {
+      "feature": "http_response_body_len",
+      "mean_abs_attr": 7.624487578868866e-05,
+      "rank": 29
+    },
+    {
+      "feature": "http_request_body_len",
+      "mean_abs_attr": 0.0,
+      "rank": 30
+    }
+  ]
+}

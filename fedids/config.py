@@ -37,6 +37,7 @@ class Config:
     task: str = "binary"            # "binary" (label) or "multiclass" (type)
     protocol: str = "clean"         # "clean" (v2) or "v1" (reproduce the original pipeline)
     test_size: float = 0.20
+    log_transform: bool = True     # sign(x)*log1p(|x|) on numeric columns before scaling (clean protocol only)
     val_size: float = 0.10          # fraction of the *training* split held out for early stopping / round selection
     seeds: list = field(default_factory=lambda: [42, 43, 44, 45, 46])
 
@@ -56,8 +57,12 @@ class Config:
     fraction_fit: float = 1.0
     partition: str = "iid"          # iid | dirichlet | ip
     dirichlet_alpha: float = 0.5
-    strategy: str = "fedavg"        # fedavg | fedprox
+    strategy: str = "fedavg"        # fedavg | fedprox | fedavgm (server momentum)
+    server_momentum: float = 0.5    # FedAvgM beta (0.9 diverged with Adam clients on the per-IP split)
     proximal_mu: float = 0.01
+    fl_grid: list = field(default_factory=lambda: [
+        "iid_fedavg", "iid_fedprox", "dirichlet_a0.5_fedavg", "dirichlet_a0.5_fedprox",
+        "dirichlet_a0.1_fedavg", "dirichlet_a0.1_fedprox", "ip_fedavg", "ip_fedprox"])
 
     # ---- explainability / feature selection ----
     shap_background: int = 200

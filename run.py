@@ -15,7 +15,7 @@ import argparse
 from fedids.utils import setup_logging
 
 ORDER = ["leakage", "baselines", "centralized", "federated", "flower",
-         "explain", "lightweight", "deploy", "multiclass"]
+         "explain", "lightweight", "deploy", "multiclass", "extras"]
 
 
 def main():
@@ -31,7 +31,7 @@ def main():
     p.add_argument("--engine", dest="fl_engine", choices=["flower", "native"])
     p.add_argument("--partition", choices=["iid", "dirichlet", "ip"])
     p.add_argument("--alpha", dest="dirichlet_alpha", type=float)
-    p.add_argument("--strategy", choices=["fedavg", "fedprox"])
+    p.add_argument("--strategy", choices=["fedavg", "fedprox", "fedavgm"])
     p.add_argument("--mu", dest="proximal_mu", type=float)
     p.add_argument("--clients", dest="num_clients", type=int)
     p.add_argument("--rounds", type=int)

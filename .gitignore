@@ -5,7 +5,14 @@ __pycache__/
 # dataset (download separately, see data/README.md)
 data/*.csv
 !data/.gitkeep
-# run outputs
-results*/
+# heavy / scratch run outputs (JSON results, summary and figures ARE committed)
 *.tflite
 *.keras
+results*/**/models/
+results*/_discarded/
+results*/log_*.txt
+results*/progress*.txt
+results*/flower_status.txt
+results*/.done_*
+results_smoke/
+ci_results/

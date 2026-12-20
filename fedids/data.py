@@ -52,8 +52,8 @@ class DataBundle:
 
 
 def read_raw(path: str) -> pd.DataFrame:
-    df = pd.read_csv(path, low_memory=False)
-    df.columns = [c.strip() for c in df.columns]
+    df = pd.read_csv(path, low_memory=False, encoding="utf-8-sig")  # TON-IoT ships with a BOM
+    df.columns = [c.strip().lstrip("\ufeff") for c in df.columns]
     if LABEL_COLUMN not in df.columns:
         raise ValueError(f"'{LABEL_COLUMN}' column not found in {path}")
     return df
@@ -79,15 +79,18 @@ def _split_column_types(df: pd.DataFrame) -> tuple[list, list]:
 class Preprocessor:
     """Ordinal-encodes categoricals (unknown -> -1) and standardises everything."""
 
-    def __init__(self):
+    def __init__(self, log_transform: bool = False):
+        self.log_transform = log_transform
         self.numeric: list = []
         self.categorical: list = []
         self.encoder: Optional[OrdinalEncoder] = None
         self.scaler = StandardScaler()
 
     def _numeric_frame(self, df: pd.DataFrame) -> pd.DataFrame:
-        out = df[self.numeric].replace("-", np.nan).apply(pd.to_numeric, errors="coerce")
-        return out.fillna(0.0)
+        out = df[self.numeric].replace("-", np.nan).apply(pd.to_numeric, errors="coerce").fillna(0.0)
+        if self.log_transform:  # byte/packet/duration counts are heavy-tailed
+            out = np.sign(out) * np.log1p(np.abs(out))
+        return out
 
     def fit(self, df: pd.DataFrame) -> "Preprocessor":
         self.numeric, self.categorical = _split_column_types(df)
@@ -157,7 +160,8 @@ def prepare(cfg: Config, seed: int, df: Optional[pd.DataFrame] = None) -> DataBu
         idx_trv, test_size=cfg.val_size, random_state=seed, stratify=y[idx_trv]
     )
 
-    pre = Preprocessor()
+    pre = Preprocessor(log_transform=cfg.log_transform and cfg.protocol == "clean")
+    stats["log_transform"] = pre.log_transform
     if cfg.protocol == "v1":
         pre.fit(features)                       # v1: fit on everything (leaks test statistics)
     else:

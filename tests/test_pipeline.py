@@ -77,10 +77,24 @@ def test_metrics_binary_and_multiclass():
     assert m["accuracy"] == 0.75 and "per_class_f1" in m
 
 
-@pytest.mark.parametrize("strategy", ["fedavg", "fedprox"])
+@pytest.mark.parametrize("strategy", ["fedavg", "fedprox", "fedavgm"])
 def test_native_federated_end_to_end(raw, strategy):
     cfg = _cfg(fl_engine="native", strategy=strategy, partition="iid")
     d = prepare(cfg, 0, df=raw)
     model, res = federated.train(cfg, d, 0, "mlp")
     assert res["best_round"] >= 1 and 0 <= res["test"]["accuracy"] <= 1
     assert len(res["history"]) == cfg.rounds + 1
+
+
+def test_local_trainer_keeps_learning_rate_and_learns(raw):
+    import keras
+    cfg = _cfg(local_epochs=3)
+    d = prepare(cfg, 0, df=raw)
+    m = models.build("mlp", d.X_train.shape[1], 2)
+    w0 = m.get_weights()
+    loss0 = m.evaluate(d.X_train, d.y_train, verbose=0)[0]
+    federated.local_train(m, w0, d.X_train, d.y_train, cfg, 0.0, 0)
+    federated.local_train(m, m.get_weights(), d.X_train, d.y_train, cfg, 0.0, 1)  # second call = after reset
+    lr = [v for v in federated._TRAINERS[id(m)].opt.variables if "learning_rate" in v.name][0]
+    assert abs(float(lr.numpy()) - cfg.learning_rate) < 1e-7
+    assert m.evaluate(d.X_train, d.y_train, verbose=0)[0] < loss0 * 0.9
