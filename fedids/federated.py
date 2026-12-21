@@ -167,11 +167,51 @@ class _Tracker:
         return loss
 
 
+class ServerOptimizer:
+    """Turns the aggregated client update into the next global model.
+
+    The server pseudo-gradient is g = w_global - avg(clients). FedAvg descends it with step 1.
+    The adaptive rules (Reddi et al., *Adaptive Federated Optimization*, ICLR 2021) treat g as a
+    gradient for a server-side optimizer, which stabilises training on heterogeneous (non-IID) clients.
+
+      fedavg     w <- avg
+      fedavgm    m <- beta*m + g;                         w <- w - m            (Hsu et al., 2019)
+      fedadagrad v <- v + g^2;                            w <- w - eta*mhat/(sqrt(v)+tau)
+      fedyogi    v <- v - (1-b2)*g^2*sign(v - g^2);        w <- w - eta*mhat/(sqrt(v)+tau)
+      fedadam    v <- b2*v + (1-b2)*g^2;                   w <- w - eta*mhat/(sqrt(v)+tau)
+    """
+
+    ADAPTIVE = {"fedadam", "fedyogi", "fedadagrad"}
+
+    def __init__(self, cfg: Config, w0: list):
+        self.name = cfg.strategy
+        self.cfg = cfg
+        self.m = [np.zeros_like(x) for x in w0]
+        self.v = [np.full_like(x, cfg.server_tau ** 2) for x in w0]  # Reddi: v0 = tau^2
+
+    def step(self, w: list, avg: list) -> list:
+        g = [wi - ai for wi, ai in zip(w, avg)]
+        if self.name == "fedavg":
+            return avg
+        if self.name == "fedavgm":
+            self.m = [self.cfg.server_momentum * m + gi for m, gi in zip(self.m, g)]
+            return [wi - m for wi, m in zip(w, self.m)]
+        b1, b2, eta, tau = self.cfg.server_b1, self.cfg.server_b2, self.cfg.server_lr, self.cfg.server_tau
+        self.m = [b1 * m + (1 - b1) * gi for m, gi in zip(self.m, g)]
+        if self.name == "fedadagrad":
+            self.v = [v + gi ** 2 for v, gi in zip(self.v, g)]
+        elif self.name == "fedyogi":
+            self.v = [v - (1 - b2) * gi ** 2 * np.sign(v - gi ** 2) for v, gi in zip(self.v, g)]
+        else:  # fedadam
+            self.v = [b2 * v + (1 - b2) * gi ** 2 for v, gi in zip(self.v, g)]
+        return [wi - eta * m / (np.sqrt(v) + tau) for wi, m, v in zip(w, self.m, self.v)]
+
+
 def _run_native(cfg, data, shards, model_name, mu, seed, tracker, init_weights):
     rng = np.random.default_rng(seed)
     client_model = models.build(model_name, data.X_train.shape[1], data.n_classes, cfg.learning_rate)
     w = init_weights
-    velocity = None
+    opt = ServerOptimizer(cfg, w)
     tracker(0, w)
     for rnd in range(1, cfg.rounds + 1):
         m = max(1, int(round(cfg.fraction_fit * len(shards))))
@@ -180,13 +220,7 @@ def _run_native(cfg, data, shards, model_name, mu, seed, tracker, init_weights):
         for c in chosen:
             s = shards[c]
             results.append((local_train(client_model, w, data.X_train[s], data.y_train[s], cfg, mu, seed + rnd), len(s)))
-        avg = fedavg(results)
-        if cfg.strategy == "fedavgm":  # server momentum (Hsu et al., 2019): v = beta*v + (w - avg); w = w - v
-            delta = [wi - ai for wi, ai in zip(w, avg)]
-            velocity = delta if velocity is None else [cfg.server_momentum * v + d for v, d in zip(velocity, delta)]
-            w = [wi - v for wi, v in zip(w, velocity)]
-        else:
-            w = avg
+        w = opt.step(w, fedavg(results))
         tracker(rnd, w)
     return w
 
@@ -226,10 +260,16 @@ def _run_flower(cfg, data, shards, model_name, mu, seed, tracker, init_weights):
         evaluate_fn=evaluate_fn, initial_parameters=ndarrays_to_parameters(init_weights),
         on_fit_config_fn=lambda rnd: {"round": rnd},
     )
+    adaptive = {"fedadam": "FedAdam", "fedyogi": "FedYogi", "fedadagrad": "FedAdagrad"}
     if cfg.strategy == "fedprox":
         strategy = fl.server.strategy.FedProx(proximal_mu=mu, **common)
     elif cfg.strategy == "fedavgm":
         strategy = fl.server.strategy.FedAvgM(server_momentum=cfg.server_momentum, server_learning_rate=1.0, **common)
+    elif cfg.strategy in adaptive:
+        kw = dict(eta=cfg.server_lr, tau=cfg.server_tau, beta_1=cfg.server_b1)
+        if cfg.strategy != "fedadagrad":
+            kw["beta_2"] = cfg.server_b2
+        strategy = getattr(fl.server.strategy, adaptive[cfg.strategy])(**common, **kw)
     else:
         strategy = fl.server.strategy.FedAvg(**common)
 

@@ -21,7 +21,7 @@ and real latency measurements, and it reports what does. The v1 numbers and setu
 | Preprocessing | fitted on all data | log1p + scaling, fitted on the training split only |
 | Evaluation | 1 run | 5 seeds, mean ± std; val split for early stopping and FL round selection |
 | FL clients | 4 IID shards | 10 clients: IID, Dirichlet label skew (α = 0.5, 0.1), **per-destination-IP** |
-| FL algorithms | FedAvg | FedAvg, FedProx, FedAvgM; communication cost reported |
+| FL algorithms | FedAvg | FedAvg, FedProx, FedAvgM, FedAdam/FedYogi/FedAdagrad; communication cost reported |
 | SHAP | 300 samples, one run | training data only, top-k stability across seeds, consensus feature set |
 | Lightweight model | same 100,353-param model | `ft_attention`: ~2.4K params, order-invariant feature tokens |
 | Retraining on top-k | centralized only | centralized **and** federated, plus a k-sweep |
@@ -130,16 +130,25 @@ deployment, not raw centralized accuracy.
 
 ### 3. Federated learning: IID is easy, realistic splits are not
 
-| partition (10 clients, CNN + attention) | FedAvg | FedProx (μ = 0.01) |
-|---|---|---|
-| IID (v1 setting) | 99.12 ± 0.04 | 99.00 ± 0.10 |
-| Dirichlet α = 0.1 (label skew) | 97.31 ± 0.35 | 97.50 ± 0.14 |
-| **per destination IP (realistic)** | 88.61 ± 2.03 | **90.42 ± 0.06** |
+Test accuracy (mean ± std over 3 seeds), with the false-alarm rate (FAR — how often normal traffic
+is flagged) in brackets, since for an IDS a low FAR matters as much as accuracy:
+
+| partition (10 clients, CNN + attention) | FedAvg | FedProx (μ=0.01) | FedAdam (η=0.05) |
+|---|---|---|---|
+| IID (v1 setting) | **99.12 ± 0.04** (1.8%) | 99.00 ± 0.10 (2.4%) | 96.31 ± 1.94 (6.0%) |
+| Dirichlet α = 0.1 (label skew) | 97.31 ± 0.35 (5.4%) | **97.50 ± 0.14** (4.3%) | 95.93 ± 0.56 (8.4%) |
+| per destination IP (realistic) | 88.61 ± 2.03 (16.9%) | 90.42 ± 0.06 (**5.1%**) | 91.31 ± 2.43 (19.0%) |
 
 - IID federated training matches centralized (99.12 vs 99.20) without sharing raw traffic.
-- Clients split by destination IP lose about 9 points. FedProx makes training stable (std 0.06 vs
-  2.03) and cuts the false-alarm rate from 16.9% to 5.1%. Server momentum (FedAvgM) did not help:
-  β = 0.9 diverged and β = 0.5 gave 89.1% (one seed).
+- Clients split by destination IP lose about 9 points — IID hides the real difficulty.
+- **No single optimizer wins everywhere.** Plain FedAvg is best on IID; FedProx is best under label
+  skew. On the hard per-IP split the adaptive **FedAdam** (server-side Adam on the aggregated update,
+  Reddi et al. 2021) reaches the highest mean accuracy (91.3%), but it is unstable (±2.4) and raises
+  false alarms to 19%. **FedProx is the better operational choice there:** near-identical macro-F1,
+  almost zero seed variance (±0.06), and a 5% false-alarm rate instead of 19%.
+- Things that did not help on per-IP: server momentum (FedAvgM) β = 0.9 diverged, β = 0.5 ≈ 89%;
+  FedYogi and FedAdagrad both scored below FedProx (seed-42 sweep). FedAdam needs η ≈ 0.05: 0.01
+  under-trains, 0.1 is unstable. All strategies are in `fedids/federated.py` (`ServerOptimizer`).
 
 ### 4. SHAP: the model now relies on traffic behaviour
 Top features of the federated model: `src_pkts`, `duration`, `proto`, `dst_ip_bytes`, `src_ip_bytes`,
@@ -165,7 +174,9 @@ class (F1 67–77; only 1,043 raw samples). Ransomware is the second hardest (F1
 
 ### Limitations
 - One dataset, with random stratified splits. A temporal or cross-dataset test (e.g. CICIoT2023) is the next step.
-- The per-IP federated gap (90.4% vs 99.2%) is not closed. Pre-training or personalised FL are the obvious follow-ups.
+- The per-IP federated gap is narrowed but not closed: FedAdam raises mean accuracy to 91.3% but is
+  unstable, and FedProx's 90.4% at a 5% false-alarm rate is the most reliable result. Personalised FL
+  (per-client fine-tuning) is the obvious next step.
 - Flower's Ray workers grow in memory on an 8 GB machine, so the grid uses the dependency-free native
   engine. A like-for-like 10-round IID run gives 97.76% through Flower and 97.72% through the native
   engine, so the two implementations agree.
@@ -202,6 +213,7 @@ docs/v1_results.md original internship results and known limitations
 - TON_IoT datasets, UNSW Canberra: https://research.unsw.edu.au/projects/toniot-datasets
 - McMahan et al., *Communication-Efficient Learning of Deep Networks from Decentralized Data* (FedAvg), 2017.
 - Li et al., *Federated Optimization in Heterogeneous Networks* (FedProx), 2020.
+- Reddi et al., *Adaptive Federated Optimization* (FedAdam / FedYogi / FedAdagrad), ICLR 2021. https://arxiv.org/abs/2003.00295
 - Lundberg & Lee, *A Unified Approach to Interpreting Model Predictions* (SHAP), 2017.
 - Gorishniy et al., *Revisiting Deep Learning Models for Tabular Data* (FT-Transformer), 2021.
 - Belarbi et al., *Federated Deep Learning for Intrusion Detection in IoT Networks*, 2023. https://arxiv.org/abs/2306.02715

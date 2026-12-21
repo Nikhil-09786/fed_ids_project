@@ -57,8 +57,12 @@ class Config:
     fraction_fit: float = 1.0
     partition: str = "iid"          # iid | dirichlet | ip
     dirichlet_alpha: float = 0.5
-    strategy: str = "fedavg"        # fedavg | fedprox | fedavgm (server momentum)
+    strategy: str = "fedavg"        # fedavg | fedprox | fedavgm | fedadam | fedyogi | fedadagrad
     server_momentum: float = 0.5    # FedAvgM beta (0.9 diverged with Adam clients on the per-IP split)
+    server_lr: float = 0.05         # eta for adaptive server optimizers; 0.05 best on per-IP (0.01 under-, 0.1 unstable)
+    server_b1: float = 0.9          # 1st-moment decay (adaptive server optimizers)
+    server_b2: float = 0.99         # 2nd-moment decay (fedadam/fedyogi)
+    server_tau: float = 1e-3        # adaptivity / numerical-stability term (Reddi et al.)
     proximal_mu: float = 0.01
     fl_grid: list = field(default_factory=lambda: [
         "iid_fedavg", "iid_fedprox", "dirichlet_a0.5_fedavg", "dirichlet_a0.5_fedprox",

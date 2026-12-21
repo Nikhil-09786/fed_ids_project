@@ -98,3 +98,24 @@ def test_local_trainer_keeps_learning_rate_and_learns(raw):
     lr = [v for v in federated._TRAINERS[id(m)].opt.variables if "learning_rate" in v.name][0]
     assert abs(float(lr.numpy()) - cfg.learning_rate) < 1e-7
     assert m.evaluate(d.X_train, d.y_train, verbose=0)[0] < loss0 * 0.9
+
+
+def test_server_optimizer_fedavg_is_plain_average():
+    from fedids.config import Config
+    from fedids import federated as F
+    w = [np.ones(3)]
+    opt = F.ServerOptimizer(Config(strategy="fedavg"), w)
+    assert np.allclose(opt.step(w, [np.zeros(3)])[0], 0.0)  # fedavg ignores momentum/v, returns avg
+
+
+@pytest.mark.parametrize("strategy", ["fedadam", "fedyogi", "fedadagrad"])
+def test_adaptive_server_optimizer_descends_pseudogradient(strategy):
+    from fedids.config import Config
+    from fedids import federated as F
+    cfg = Config(strategy=strategy, server_lr=0.1)
+    w = [np.ones(4)]
+    opt = F.ServerOptimizer(cfg, [x.copy() for x in w])
+    avg = [np.zeros(4)]           # clients pull weights toward 0 -> global should move toward 0
+    for _ in range(3):
+        w = opt.step(w, avg)
+    assert (w[0] < 1.0).all() and np.isfinite(w[0]).all()
